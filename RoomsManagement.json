@@ -1,5 +1,25 @@
 {
-    "rooms": [],
-    "bookings": [],
-    "next_booking_id": 1
+    "rooms": [
+        {
+            "room_number": "003",
+            "room_type": "Single",
+            "nightly_rate": 120,
+            "status": "Available"
+        }
+    ],
+    "bookings": [
+        {
+            "booking_id": 1,
+            "guest_name": "Shan Qi",
+            "room_number": "001",
+            "nights": 1,
+            "total_cost": 120,
+            "status": "Completed",
+            "scheduled_check_in_date": "2026-12-06",
+            "scheduled_check_in_time": "11:45",
+            "check_in_date": "06/12/2026",
+            "check_out_date": "06/12/2026"
+        }
+    ],
+    "next_booking_id": 2
 }

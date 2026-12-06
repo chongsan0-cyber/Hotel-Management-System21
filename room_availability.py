@@ -102,10 +102,7 @@ class RoomAvailability:
 
         search_entry.pack(side="left", padx=(0, 8))
 
-        search_entry.bind(
-            "<KeyRelease>",
-            lambda event: self.refresh_availability()
-        )
+       
 
         ttk.Button(
             search_frame,
@@ -113,6 +110,12 @@ class RoomAvailability:
             style="Accent.TButton",
             command=self.refresh_availability
         ).pack(side="left")
+
+        ttk.Button(
+            search_frame,
+            text="Reset",
+            command=self.clear_filters
+            ).pack(side="left", padx=5)
 
         # ==============================
         # FILTERS

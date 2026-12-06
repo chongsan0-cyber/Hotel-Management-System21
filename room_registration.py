@@ -284,8 +284,6 @@ class RoomRegistration:
 
         room = self.room_number_var.get().strip()
 
-        # Validate Room ID
-
         if len(room) != 3 or not room.isdigit():
 
             messagebox.showwarning(
@@ -303,8 +301,6 @@ class RoomRegistration:
                 "Please select a room type."
             )
             return
-
-        # Check Duplicate Room ID
 
         if self.app.find_room(room):
 
@@ -340,7 +336,30 @@ class RoomRegistration:
 
     def update_room(self):
 
-        room_number = self.room_number_var.get().strip()
+        # Get selected room from table
+
+        selected = self.room_tree.selection()
+
+        if selected:
+
+            values = self.room_tree.item(
+                selected[0],
+                "values"
+            )
+
+            room_number = str(values[1])
+
+        else:
+
+            room_number = self.room_number_var.get().strip()
+
+        if not room_number:
+
+            messagebox.showwarning(
+                "No Room Selected",
+                "Please select a room from the Registered Rooms table."
+            )
+            return
 
         room = self.app.find_room(room_number)
 
@@ -348,9 +367,11 @@ class RoomRegistration:
 
             messagebox.showwarning(
                 "Room Not Found",
-                "Please select a room from the Registered Rooms table."
+                "The selected room could not be found."
             )
             return
+
+        original_type = room["room_type"]
 
         # -------------------- POPUP WINDOW --------------------
 
@@ -394,35 +415,40 @@ class RoomRegistration:
             padx=25
         )
 
-        # Room ID
-
-        ttk.Label(
-            form,
-            text="Room ID"
+        # -------------------- ROOM ID --------------------
+        tk.Label(
+        form,
+        text="Room ID",
+        font=("Arial", 10),
+        bg=BG_COLOR,
+        fg="black"
         ).grid(
-            row=0,
-            column=0,
-            sticky="w",
-            pady=10
+        row=0,
+        column=0,
+        sticky="w",
+        pady=10
         )
 
-        room_id_var = tk.StringVar(
-            value=room_number
-        )
-
-        ttk.Entry(
-            form,
-            textvariable=room_id_var,
-            state="readonly",
-            width=28
-        ).grid(
-            row=0,
-            column=1,
-            padx=10,
-            sticky="w"
-        )
-
-        # Room Type
+        tk.Label(
+        form,
+        text=room_number,
+        font=("Arial", 10, "bold"),
+        bg="#E8E3DA",
+        fg="#252525",
+        width=25,
+        anchor="w",
+        padx=8,
+        pady=5,
+        relief="solid",
+        borderwidth=1
+    ).grid(
+        row=0,
+        column=1,
+        padx=10,
+        sticky="w"
+    )
+        
+        # -------------------- ROOM TYPE --------------------
 
         ttk.Label(
             form,
@@ -435,7 +461,7 @@ class RoomRegistration:
         )
 
         room_type_var = tk.StringVar(
-            value=room["room_type"]
+            value=original_type
         )
 
         room_type_box = ttk.Combobox(
@@ -443,7 +469,7 @@ class RoomRegistration:
             textvariable=room_type_var,
             values=list(self.ROOM_RATES.keys()),
             state="readonly",
-            width=25
+            width=22
         )
 
         room_type_box.grid(
@@ -453,7 +479,7 @@ class RoomRegistration:
             sticky="w"
         )
 
-        # Nightly Rate
+        # -------------------- NIGHTLY RATE --------------------
 
         ttk.Label(
             form,
@@ -469,12 +495,14 @@ class RoomRegistration:
             value=f'{room["nightly_rate"]:.2f}'
         )
 
-        ttk.Entry(
+        rate_entry = ttk.Entry(
             form,
             textvariable=rate_var,
             state="readonly",
-            width=28
-        ).grid(
+            width=25
+        )
+
+        rate_entry.grid(
             row=2,
             column=1,
             padx=10,
@@ -485,11 +513,11 @@ class RoomRegistration:
 
         def update_popup_rate(event=None):
 
-            selected_type = room_type_var.get()
+            new_type = room_type_var.get()
 
-            rate = self.ROOM_RATES.get(selected_type, 0)
+            new_rate = self.ROOM_RATES.get(new_type, 0)
 
-            rate_var.set(f"{rate:.2f}")
+            rate_var.set(f"{new_rate:.2f}")
 
         room_type_box.bind(
             "<<ComboboxSelected>>",
@@ -501,6 +529,16 @@ class RoomRegistration:
         def save_changes():
 
             new_type = room_type_var.get()
+
+            if new_type == original_type:
+
+                messagebox.showwarning(
+                    "No Changes",
+                    f"Room {room_number} is already {original_type}.\n"
+                    "Please select a different room type.",
+                    parent=update_window
+                )
+                return
 
             if new_type not in self.ROOM_RATES:
 
@@ -541,7 +579,7 @@ class RoomRegistration:
         button_frame.pack(
             fill="x",
             padx=25,
-            pady=30
+            pady=25
         )
 
         ttk.Button(
