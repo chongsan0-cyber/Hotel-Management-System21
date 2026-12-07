@@ -1,9 +1,35 @@
-
 import tkinter as tk
 from tkinter import ttk, messagebox
 from datetime import datetime
 
 from config import FONT
+
+
+DATE_FORMAT = "%d/%m/%Y"
+TIME_FORMAT = "%H:%M"
+
+
+# -------------------- HELPERS --------------------
+
+def format_booking_id(booking_id):
+    """Fixed booking ID format, e.g. 12 -> BK-0012."""
+    return f"BK-{int(booking_id):04d}"
+
+
+def parse_booking_id(text):
+    """Turn 'BK-0012' (or a plain number) back into 12."""
+    return int(str(text).upper().replace("BK-", ""))
+
+
+def format_stamp(date_text, time_text):
+    """Combine a saved date and time into one display string."""
+    if not date_text:
+        return "-"
+
+    if time_text:
+        return f"{date_text} {time_text}"
+
+    return date_text
 
 
 class CheckInOut:
@@ -30,15 +56,17 @@ class CheckInOut:
             style="Subtitle.TLabel"
         ).pack(anchor="w", pady=(0, 18))
 
-        # Current Date
+        # Current Date & Time
 
-        today = datetime.now().strftime("%d/%m/%Y")
+        self.now_var = tk.StringVar()
 
         ttk.Label(
             self.parent,
-            text=f"Today's Date: {today}",
+            textvariable=self.now_var,
             font=(FONT, 10, "bold")
         ).pack(anchor="w", pady=(0, 12))
+
+        self.update_clock()
 
         # Booking Table
 
@@ -48,18 +76,77 @@ class CheckInOut:
             style="PageTitle.TLabel"
         ).pack(anchor="w", pady=(0, 10))
 
+        # Search
+
+        search_frame = ttk.Frame(self.parent)
+
+        search_frame.pack(
+            fill="x",
+            pady=(0, 8)
+        )
+
+        ttk.Label(
+            search_frame,
+            text="Search:",
+            font=(FONT, 10)
+        ).pack(side="left", padx=(0, 8))
+
+        self.search_var = tk.StringVar()
+
+        ttk.Entry(
+            search_frame,
+            textvariable=self.search_var,
+            width=32
+        ).pack(side="left", padx=(0, 8))
+
+        ttk.Button(
+            search_frame,
+            text="Clear",
+            command=lambda: self.search_var.set("")
+        ).pack(side="left")
+
+        ttk.Label(
+            search_frame,
+            text="(booking ID, guest, room or status)",
+            font=(FONT, 9)
+        ).pack(side="left", padx=10)
+
         self.check_tree = self.app.create_tree(
             self.parent,
-            ("id", "guest", "room", "nights", "cost", "status"),
+            (
+                "id",
+                "guest",
+                "room",
+                "guests",
+                "nights",
+                "checkin",
+                "checkout",
+                "cost",
+                "status"
+            ),
             (
                 "Booking ID",
                 "Guest Name",
                 "Room",
+                "Guests",
                 "Nights",
+                "Check-in",
+                "Check-out",
                 "Total Cost (RM)",
                 "Status"
             ),
-            (90, 190, 90, 80, 140, 120)
+            (80, 130, 55, 55, 55, 130, 130, 105, 95)
+        )
+
+        # Shorter table so the fields and buttons below stay on screen
+
+        self.check_tree.configure(height=7)
+
+        # Search updates the table as the user types
+
+        self.search_var.trace_add(
+            "write",
+            lambda *args: self.refresh_check_tree()
         )
 
         # Action Buttons
@@ -75,15 +162,17 @@ class CheckInOut:
             button_frame,
             text="Check-in",
             style="Accent.TButton",
+            padding=(14, 6),
             command=self.check_in
-        ).pack(side="left", padx=(0, 10))
+        ).pack(side="left", padx=(0, 10), ipady=4)
 
         ttk.Button(
             button_frame,
             text="Check-out",
             style="Accent.TButton",
+            padding=(14, 6),
             command=self.check_out
-        ).pack(side="left", padx=(0, 10))
+        ).pack(side="left", padx=(0, 10), ipady=4)
 
         ttk.Button(
             button_frame,
@@ -91,18 +180,21 @@ class CheckInOut:
             command=self.cancel_reservation
         ).pack(side="left")
 
-        # Date Information
+    # -------------------- CLOCK --------------------
 
-        self.date_var = tk.StringVar(
-            value="Select a booking to view its date information."
-        )
+    def update_clock(self):
 
-        ttk.Label(
-            self.parent,
-            textvariable=self.date_var,
-            font=(FONT, 10),
-            wraplength=700
-        ).pack(anchor="w", pady=10)
+        try:
+            self.now_var.set(
+                datetime.now().strftime(
+                    "Today's Date: %d/%m/%Y    Time: %H:%M:%S"
+                )
+            )
+
+            self.parent.after(1000, self.update_clock)
+
+        except tk.TclError:
+            pass
 
     # -------------------- GET SELECTED BOOKING --------------------
 
@@ -122,7 +214,7 @@ class CheckInOut:
             "values"
         )
 
-        booking_id = int(values[0])
+        booking_id = parse_booking_id(values[0])
 
         return self.app.find_booking(booking_id)
 
@@ -160,10 +252,14 @@ class CheckInOut:
             )
             return
 
-        today = datetime.now().strftime("%d/%m/%Y")
+        stamp = datetime.now()
+
+        date_text = stamp.strftime(DATE_FORMAT)
+        time_text = stamp.strftime(TIME_FORMAT)
 
         booking["status"] = "Checked In"
-        booking["check_in_date"] = today
+        booking["check_in_date"] = date_text
+        booking["check_in_time"] = time_text
 
         room["status"] = "Occupied"
 
@@ -172,7 +268,7 @@ class CheckInOut:
         messagebox.showinfo(
             "Check-in Successful",
             f'{booking["guest_name"]} has checked in successfully.\n'
-            f"Check-in Date: {today}"
+            f"Check-in: {date_text} {time_text}"
         )
 
         self.app.refresh_all()
@@ -204,10 +300,14 @@ class CheckInOut:
             )
             return
 
-        today = datetime.now().strftime("%d/%m/%Y")
+        stamp = datetime.now()
+
+        date_text = stamp.strftime(DATE_FORMAT)
+        time_text = stamp.strftime(TIME_FORMAT)
 
         booking["status"] = "Completed"
-        booking["check_out_date"] = today
+        booking["check_out_date"] = date_text
+        booking["check_out_time"] = time_text
 
         room["status"] = "Available"
 
@@ -216,7 +316,7 @@ class CheckInOut:
         messagebox.showinfo(
             "Check-out Successful",
             f'{booking["guest_name"]} has checked out successfully.\n'
-            f"Check-out Date: {today}"
+            f"Check-out: {date_text} {time_text}"
         )
 
         self.app.refresh_all()
@@ -270,6 +370,8 @@ class CheckInOut:
         for item in self.check_tree.get_children():
             self.check_tree.delete(item)
 
+        keyword = self.search_var.get().strip().lower()
+
         bookings = sorted(
             self.app.conn.data["bookings"],
             key=lambda booking: booking["booking_id"],
@@ -278,14 +380,37 @@ class CheckInOut:
 
         for booking in bookings:
 
+            booking_id = format_booking_id(booking["booking_id"])
+
+            if keyword:
+
+                searchable = " ".join([
+                    booking_id,
+                    str(booking["guest_name"]),
+                    str(booking["room_number"]),
+                    str(booking["status"])
+                ]).lower()
+
+                if keyword not in searchable:
+                    continue
+
             self.check_tree.insert(
                 "",
                 "end",
                 values=(
-                    booking["booking_id"],
+                    booking_id,
                     booking["guest_name"],
                     booking["room_number"],
+                    booking.get("guests", "-"),
                     booking["nights"],
+                    format_stamp(
+                        booking.get("check_in_date"),
+                        booking.get("check_in_time")
+                    ),
+                    format_stamp(
+                        booking.get("check_out_date"),
+                        booking.get("check_out_time")
+                    ),
                     f'{booking["total_cost"]:.2f}',
                     booking["status"]
                 )
